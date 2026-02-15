@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wheel of Drinks</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        h1 {
+            font-size: 3rem;
+            margin: 30px 0 10px;
+            text-align: center;
+            background: linear-gradient(90deg, #f39c12, #e74c3c, #f39c12);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: shimmer 3s linear infinite;
+            text-shadow: none;
+            letter-spacing: 3px;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: 0% center; }
+            100% { background-position: 200% center; }
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            color: #8899aa;
+            margin-bottom: 30px;
+            letter-spacing: 2px;
+        }
+
+        .main-container {
+            display: flex;
+            align-items: center;
+            gap: 60px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 420px;
+            height: 420px;
+        }
+
+        canvas {
+            border-radius: 50%;
+            box-shadow: 0 0 40px rgba(243, 156, 18, 0.3), 0 0 80px rgba(231, 76, 60, 0.15);
+        }
+
+        .pointer {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform-origin: 50% 50%;
+            width: 0;
+            height: 0;
+            z-index: 10;
+        }
+
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+        }
+
+        #startBtn {
+            font-size: 1.5rem;
+            padding: 18px 55px;
+            border: none;
+            border-radius: 50px;
+            background: linear-gradient(135deg, #e74c3c, #f39c12);
+            color: #fff;
+            cursor: pointer;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            box-shadow: 0 6px 25px rgba(231, 76, 60, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        #startBtn:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 35px rgba(231, 76, 60, 0.7);
+        }
+
+        #startBtn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .result-box {
+            position: relative;
+            min-width: 280px;
+            min-height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            padding: 25px 40px;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            white-space: nowrap;
+        }
+
+        .result-box.visible {
+            opacity: 1;
+        }
+
+        #resultText {
+            font-size: 2rem;
+            font-weight: bold;
+            text-align: center;
+            color: #f39c12;
+        }
+
+        /* Blinkende Lampen */
+        .lights-container {
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            right: -10px;
+            bottom: -10px;
+            border-radius: 26px;
+            pointer-events: none;
+        }
+
+        .light-bulb {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            animation: blink 0.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes blink {
+            0% {
+                opacity: 0.3;
+                box-shadow: 0 0 4px currentColor;
+            }
+            100% {
+                opacity: 1;
+                box-shadow: 0 0 12px currentColor, 0 0 24px currentColor;
+            }
+        }
+
+        /* Wheel outer lights */
+        .wheel-lights {
+            position: absolute;
+            top: -12px;
+            left: -12px;
+            right: -12px;
+            bottom: -12px;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .wheel-light {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #f39c12;
+            opacity: 0.4;
+            transition: opacity 0.3s, box-shadow 0.3s;
+        }
+
+        .wheel-light.active {
+            animation: wheelBlink 0.4s ease-in-out infinite alternate;
+        }
+
+        @keyframes wheelBlink {
+            0% {
+                opacity: 0.4;
+                box-shadow: 0 0 4px #f39c12;
+            }
+            100% {
+                opacity: 1;
+                box-shadow: 0 0 10px #f39c12, 0 0 20px #e74c3c;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>&#127864; Wheel of Drinks &#127864;</h1>
+    <p class="subtitle">Dreh das Rad und finde dein Getr&auml;nk!</p>
+
+    <div class="main-container">
+        <div class="wheel-container">
+            <div class="wheel-lights" id="wheelLights"></div>
+            <canvas id="wheelCanvas" width="420" height="420"></canvas>
+        </div>
+
+        <div class="right-panel">
+            <button id="startBtn">&#9654; Start</button>
+
+            <div class="result-box" id="resultBox">
+                <div class="lights-container" id="lightsContainer"></div>
+                <span id="resultText"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const segments = [
+            { label: 'Tee',          color: '#2ecc71', icon: '🍵' },
+            { label: 'Kaffee',       color: '#8B4513', icon: '☕' },
+            { label: 'Wasser',       color: '#3498db', icon: '💧' },
+            { label: 'Energy Drink', color: '#e74c3c', icon: '⚡' },
+            { label: 'Cola',         color: '#1a1a1a', icon: '🥤' },
+            { label: 'Limo',         color: '#f1c40f', icon: '🍋' }
+        ];
+
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const startBtn = document.getElementById('startBtn');
+        const resultBox = document.getElementById('resultBox');
+        const resultText = document.getElementById('resultText');
+        const lightsContainer = document.getElementById('lightsContainer');
+        const wheelLightsContainer = document.getElementById('wheelLights');
+
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        const radius = 195;
+        const segCount = segments.length;
+        const segAngle = (2 * Math.PI) / segCount;
+
+        let pointerAngle = 0;       // aktueller Winkel des Zeigers
+        let spinning = false;
+        let animationId = null;
+
+        // --- Rad-Lampen erstellen ---
+        const wheelLightCount = 24;
+        const wheelLightAngles = []; // Winkel jeder Lampe merken
+        const lightsOffset = 12; // Container ist um 12px nach links/oben verschoben
+        const bulbSize = 12;
+        for (let i = 0; i < wheelLightCount; i++) {
+            const angle = (i / wheelLightCount) * 2 * Math.PI - Math.PI / 2;
+            wheelLightAngles.push(angle);
+            const r = radius + 18;
+            // Position relativ zum Container (der um lightsOffset verschoben ist)
+            const x = centerX + lightsOffset + r * Math.cos(angle) - bulbSize / 2;
+            const y = centerY + lightsOffset + r * Math.sin(angle) - bulbSize / 2;
+            const bulb = document.createElement('div');
+            bulb.className = 'wheel-light';
+            bulb.style.left = x + 'px';
+            bulb.style.top = y + 'px';
+            wheelLightsContainer.appendChild(bulb);
+        }
+
+        // --- Audio Context für Tick-Sound ---
+        let audioCtx = null;
+        function getAudioCtx() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            return audioCtx;
+        }
+
+        function playTick(speed) {
+            // speed: 0 (langsam) bis 1 (schnell)
+            try {
+                const ctx = getAudioCtx();
+                const oscillator = ctx.createOscillator();
+                const gainNode = ctx.createGain();
+
+                oscillator.connect(gainNode);
+                gainNode.connect(ctx.destination);
+
+                // Höhere Frequenz bei höherer Geschwindigkeit
+                oscillator.frequency.value = 800 + speed * 600;
+                oscillator.type = 'sine';
+
+                // Lautstärke: leiser wenn langsamer
+                const volume = 0.08 + speed * 0.12;
+                gainNode.gain.setValueAtTime(volume, ctx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+
+                oscillator.start(ctx.currentTime);
+                oscillator.stop(ctx.currentTime + 0.06);
+            } catch (e) {
+                // Audio nicht verfügbar - kein Problem
+            }
+        }
+
+        // --- Ergebnis-Lampen erstellen ---
+        function createResultLights() {
+            lightsContainer.innerHTML = '';
+            const colors = ['#e74c3c', '#f39c12', '#2ecc71', '#3498db', '#9b59b6', '#e74c3c', '#f39c12', '#2ecc71'];
+
+            // Tatsächliche Größe der Result-Box messen
+            const boxRect = resultBox.getBoundingClientRect();
+            const containerRect = lightsContainer.getBoundingClientRect();
+            const w = containerRect.width;
+            const h = containerRect.height;
+
+            const perimeter = 2 * (w + h);
+            const bulbSpacing = 40; // fester Abstand zwischen Lampen
+            const count = Math.max(12, Math.round(perimeter / bulbSpacing));
+            const spacing = perimeter / count;
+
+            for (let i = 0; i < count; i++) {
+                const d = i * spacing;
+                let x, y;
+                if (d < w) {
+                    x = d; y = -7;
+                } else if (d < w + h) {
+                    x = w - 3; y = d - w;
+                } else if (d < 2 * w + h) {
+                    x = w - (d - w - h); y = h - 3;
+                } else {
+                    x = -7; y = h - (d - 2 * w - h);
+                }
+
+                const bulb = document.createElement('div');
+                bulb.className = 'light-bulb';
+                bulb.style.left = x + 'px';
+                bulb.style.top = y + 'px';
+                bulb.style.color = colors[i % colors.length];
+                bulb.style.background = colors[i % colors.length];
+                bulb.style.animationDelay = (i * 0.1) + 's';
+                lightsContainer.appendChild(bulb);
+            }
+        }
+
+        // --- Rad zeichnen ---
+        function drawWheel() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Äußerer Ring
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius + 6, 0, 2 * Math.PI);
+            ctx.fillStyle = '#2c3e50';
+            ctx.fill();
+
+            // Segmente
+            for (let i = 0; i < segCount; i++) {
+                const startAngle = i * segAngle - Math.PI / 2;
+                const endAngle = startAngle + segAngle;
+
+                // Segment füllen
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = segments[i].color;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Beschriftung
+                const midAngle = startAngle + segAngle / 2;
+                const textRadius = radius * 0.65;
+                const tx = centerX + textRadius * Math.cos(midAngle);
+                const ty = centerY + textRadius * Math.sin(midAngle);
+
+                ctx.save();
+                ctx.translate(tx, ty);
+                ctx.rotate(midAngle + Math.PI / 2);
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 16px Segoe UI, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.shadowColor = 'rgba(0,0,0,0.6)';
+                ctx.shadowBlur = 4;
+                ctx.fillText(segments[i].label, 0, -10);
+                ctx.font = '24px serif';
+                ctx.fillText(segments[i].icon, 0, 16);
+                ctx.restore();
+            }
+
+            // Mittelpunkt
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 22, 0, 2 * Math.PI);
+            const grad = ctx.createRadialGradient(centerX, centerY, 5, centerX, centerY, 22);
+            grad.addColorStop(0, '#f39c12');
+            grad.addColorStop(1, '#e74c3c');
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Zeiger zeichnen
+            drawPointer();
+        }
+
+        function drawPointer() {
+            const length = radius - 15;
+            const endX = centerX + length * Math.cos(pointerAngle - Math.PI / 2);
+            const endY = centerY + length * Math.sin(pointerAngle - Math.PI / 2);
+
+            // Zeiger-Schatten
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.4)';
+            ctx.shadowBlur = 8;
+            ctx.shadowOffsetX = 2;
+            ctx.shadowOffsetY = 2;
+
+            // Zeiger-Linie
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.lineTo(endX, endY);
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            // Zeiger-Spitze (Pfeil)
+            const arrowSize = 14;
+            const angle = Math.atan2(endY - centerY, endX - centerX);
+            ctx.beginPath();
+            ctx.moveTo(endX, endY);
+            ctx.lineTo(
+                endX - arrowSize * Math.cos(angle - 0.4),
+                endY - arrowSize * Math.sin(angle - 0.4)
+            );
+            ctx.lineTo(
+                endX - arrowSize * Math.cos(angle + 0.4),
+                endY - arrowSize * Math.sin(angle + 0.4)
+            );
+            ctx.closePath();
+            ctx.fillStyle = '#e74c3c';
+            ctx.fill();
+
+            ctx.restore();
+
+            // Mittelpunkt-Kreis über dem Zeiger
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 12, 0, 2 * Math.PI);
+            ctx.fillStyle = '#fff';
+            ctx.fill();
+        }
+
+        // --- Spin-Logik ---
+        function spin() {
+            if (spinning) return;
+            spinning = true;
+            startBtn.disabled = true;
+            resultBox.classList.remove('visible');
+
+            // Rad-Lampen deaktivieren
+            document.querySelectorAll('.wheel-light').forEach(l => l.classList.remove('active'));
+
+            // Zufällige Gesamtdrehung: mindestens 5 volle Umdrehungen + zufälliger Winkel
+            const totalRotation = (5 + Math.random() * 5) * 2 * Math.PI + Math.random() * 2 * Math.PI;
+            const targetAngle = pointerAngle + totalRotation;
+            const startAngleVal = pointerAngle;
+            const duration = 4000 + Math.random() * 2000; // 4-6 Sekunden
+            const startTime = performance.now();
+
+            function easeOutCubic(t) {
+                return 1 - Math.pow(1 - t, 3);
+            }
+
+            // Tick-Sound simulieren
+            let lastSegment = -1;
+
+            function animate(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const easedProgress = easeOutCubic(progress);
+
+                pointerAngle = startAngleVal + totalRotation * easedProgress;
+
+                // Aktuelle Geschwindigkeit berechnen (Ableitung der easeOutCubic)
+                const speed = 1 - progress;  // 1 am Anfang, 0 am Ende
+
+                // Tick erkennen
+                const currentSegment = getSegmentIndex();
+                if (currentSegment !== lastSegment) {
+                    lastSegment = currentSegment;
+                    // Tick-Sound abspielen, Tonhöhe passt sich an Geschwindigkeit an
+                    playTick(speed);
+                    // Kurzes visuelles Feedback
+                    canvas.style.transform = 'scale(1.005)';
+                    setTimeout(() => canvas.style.transform = 'scale(1)', 50);
+                }
+
+                drawWheel();
+
+                if (progress < 1) {
+                    animationId = requestAnimationFrame(animate);
+                } else {
+                    spinning = false;
+                    startBtn.disabled = false;
+                    showResult();
+                }
+            }
+
+            animationId = requestAnimationFrame(animate);
+        }
+
+        function getSegmentIndex() {
+            // Normalisierter Winkel (0 bis 2*PI)
+            let normalized = pointerAngle % (2 * Math.PI);
+            if (normalized < 0) normalized += 2 * Math.PI;
+            return Math.floor(normalized / segAngle) % segCount;
+        }
+
+        function showResult() {
+            const idx = getSegmentIndex();
+            const drink = segments[idx];
+
+            resultText.textContent = drink.icon + ' ' + drink.label + ' ' + drink.icon;
+            resultText.style.color = drink.color === '#1a1a1a' ? '#e74c3c' : drink.color;
+            resultBox.classList.add('visible');
+
+            // Kurz warten, damit die Box sich an den Text anpasst, dann Lampen erstellen
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    createResultLights();
+                });
+            });
+
+            // Rad-Lampen aktivieren - vom Zeiger ausgehend
+            const pointerDir = (pointerAngle % (2 * Math.PI) - Math.PI / 2);
+            const wheelLights = document.querySelectorAll('.wheel-light');
+            wheelLights.forEach((l, i) => {
+                // Winkel-Abstand zwischen Lampe und Zeiger berechnen
+                let diff = wheelLightAngles[i] - pointerDir;
+                // Auf -PI bis PI normalisieren
+                while (diff > Math.PI) diff -= 2 * Math.PI;
+                while (diff < -Math.PI) diff += 2 * Math.PI;
+                const absDiff = Math.abs(diff);
+                // Delay proportional zum Abstand vom Zeiger (0ms direkt am Zeiger, bis ~600ms gegenüber)
+                const delay = (absDiff / Math.PI) * 600;
+                setTimeout(() => l.classList.add('active'), delay);
+            });
+        }
+
+        // --- Events ---
+        startBtn.addEventListener('click', spin);
+
+        // Initiales Zeichnen
+        drawWheel();
+    </script>
+</body>
+</html>
